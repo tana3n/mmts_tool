@@ -28,6 +28,9 @@ struct _MmtPacketIdInformation* set_hr_asset_type_name(_packet_id_info* packet_i
 	for (int i = 0; i < 0xFFFF; i++) {
 		if (mMTPacketsInfo[i].total != 0) {
 			switch (i) {
+			// システム上絶対上書きされないところは別途定義書いておいて当てた方が良さそう
+			// 0x0000から参照しているPIDにしろ0x0001から参照しているEMMにしろ。ところでECMはどこ？
+			// みてないのはLCT / ECM / DCM / DMMぐらいだなあ、どこにあるんだろ？
 			case 0x0000:
 				mMTPacketsInfo[i].hr_packet_id_asset_type_name = "PA Message";
 				break;
@@ -137,7 +140,7 @@ struct _packet_id_info* parse_mpt(_packet_id_info* packet_id_info, char* packet,
 			asset_id_byte = ((((unsigned char*)packet)[current + 6] & 0xFF) << 8) | ((unsigned char*)packet)[current + 7];
 		}
 		else {
-			std::cout << "table.asset_id_length: 0x" << std::hex << asset_id_length << std::dec << std::endl;
+			//std::cout << "table.asset_id_length: 0x" << std::hex << asset_id_length << std::dec << std::endl;
 		};
 
 		//std::cout << "table.asset_id_byte: 0x" << std::hex << asset_id_byte << std::dec << std::endl;
@@ -181,11 +184,75 @@ struct _packet_id_info* parse_mpt(_packet_id_info* packet_id_info, char* packet,
 			}
 		}
 		int asset_descriptors_length = ((((unsigned char*)packet)[current] & 0xFF) << 8) | ((unsigned char*)packet)[current +1];
+		int asset_descriptor_tag = ((((unsigned char*)packet)[current +2] & 0xFF) << 8) | ((unsigned char*)packet)[current + 3];
+
+		if(asset_descriptor_tag == 0x8011) //MH-Stream identification Descriptor
+		{
+			
+		}
+		else {
+			//std::cout << "asset_descriptor tag: 0x" << std::hex << asset_descriptor_tag << std::dec << std::endl;
+		}
 		//dump_hex(packet, current + 2, asset_descriptors_length);
+
 		current = current  + 2 + asset_descriptors_length;
 	}
 	return packet_id_info;
 };
+
+struct _ca_message parse_CAMessage(char* packet, int offset) {
+	_ca_message ca_message{};
+	ca_message.message_id = ((((unsigned char*)packet)[offset] & 0xFF) << 8) | ((unsigned char*)packet)[offset + 1];
+	ca_message.version = ((unsigned char*)packet)[offset + 2];
+	ca_message.length = ((((unsigned char*)packet)[offset + 3] & 0xFF) << 8) |
+		((((unsigned char*)packet)[offset + 4]));
+	return ca_message;
+};
+
+struct _mh_ca_table parse_MH_CA_table(char* packet, int offset) {
+	_mh_ca_table mh_ca_table{};
+	mh_ca_table.table_id = ((unsigned char*)packet)[offset];
+	mh_ca_table.version = ((unsigned char*)packet)[offset + 1];
+	mh_ca_table.length = ((((unsigned char*)packet)[offset + 2] & 0xFF) << 8) | ((unsigned char*)packet)[offset + 3];
+	return mh_ca_table;
+};
+
+struct _access_control_descriptor parse_access_control_descriptor(char* packet, int offset) {
+	_access_control_descriptor acd{};
+	acd.location_info = parse_mmt_general_location_info(packet, offset + 5);
+	return acd;
+
+};
+
+struct _mmt_general_location_info parse_mmt_general_location_info(char* packet, int offset) {
+	_mmt_general_location_info info{};
+	int current = offset;
+	info.location_type = ((unsigned char*)packet)[current];
+	if (info.location_type == 0x00)
+	{
+		//std::cout << "packet_id" << std::endl;
+		//dump_hex(packet, current + 1, 2);
+		info.packet_id = ((((unsigned char*)packet)[current + 1] & 0xFF) << 8) | ((unsigned char*)packet)[current + 2];
+		current = current + 3;
+	}
+	else if (info.location_type == 0x01) {
+		current = current + 13;
+	}
+	else if (info.location_type == 0x02) {
+		current = current + 37;
+	}
+	else if (info.location_type == 0x03) {
+		current = current + 7;
+	}
+	else if (info.location_type == 0x04) {
+		current = current + 37;
+	}
+	else if (info.location_type == 0x05) {
+		int url_length = ((unsigned char*)packet)[current + 1];
+		current = current + url_length + 1;
+	}
+	return info;
+}
 
 struct _m2_section_message parse_m2_section(char* packet, int offset) {
 	_m2_section_message _m2_section_message{};

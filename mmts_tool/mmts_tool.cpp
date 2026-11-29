@@ -88,7 +88,8 @@ void parse(struct _args args)
 
     struct _packet_id_info* packet_id_info = new _packet_id_info[0xFFFF]{};
 
-    int PAMessagePacketId = 0;
+    std::uint32_t PAMessagePacketId = 0;
+    std::uint32_t EMMPacketId = 0;
     while (current < size) {
         source.seekg(current);
         // 終端のバッファ処理
@@ -194,13 +195,13 @@ void parse(struct _args args)
 
                     if ((!MMTPSignalingMessage.aggregation_flag) )  {
                         // offsetに+2
-                        if (MmtpHeader.packetId == 0x0000  ) {
-                            _pa_message A =  parsePAMessage(hBuf, offset + offset2 + 2);
+                        if (MmtpHeader.packetId == 0x0000) {
+                            _pa_message A = parsePAMessage(hBuf, offset + offset2 + 2);
                             if (A.number_of_tables == 0) {
                                 // 0x00の場合は1つだけみたいな
                                 // offset + offset2 + MmtpHeader.extensionHeaderLength + 2 に +8することになりそう
-            
-                                if (check_single_pa_message_type(hBuf, offset + offset2  + 2 + 8) == 0x80) {
+
+                                if (check_single_pa_message_type(hBuf, offset + offset2 + 2 + 8) == 0x80) {
                                     PAMessagePacketId = parse_plt(hBuf, offset + offset2 + 2 + 8);
                                     //std::cout << "[PA Message] MMT General Location Info: 0x" << std::hex << PAMessagePacketId << std::dec << std::endl;
 
@@ -226,15 +227,34 @@ void parse(struct _args args)
 
                                 }
                                 else if (check_single_pa_message_type(hBuf, offset + offset2 + 2 + 8) == 0x80) {
-                                    std::cout << "[PA Message] PLT" << std::endl;
+                                    //std::cout << "[PA Message] PLT" << std::endl;
 
                                 }
                                 else {
                                     int i = check_single_pa_message_type(hBuf, offset + offset2 + 2 + 8);
-                                    std::cout << "PA Message table ID: 0x" << std::hex << i << std::dec << std::endl;
+                                    //std::cout << "PA Message table ID: 0x" << std::hex << i << std::dec << std::endl;
 
                                 }
                             }
+                        }
+                        else if (MmtpHeader.packetId == 0x0001) {
+                            _ca_message A = parse_CAMessage(hBuf, offset + offset2 + 2);
+                            // + 5 bytes
+                            // if(get_table_id() == 0x86);
+                            _mh_ca_table B = parse_MH_CA_table(hBuf, offset + offset2 + 2 + 5);
+                            // + 4 bytes
+                            std::uint16_t description_tag =
+                                 ((((unsigned char*)hBuf)[offset + offset2 + 2 + 5 + 4] & 0xFF) << 8) 
+                                 | ((unsigned char*)hBuf)[offset + offset2 + 2 + 5 + 4 + 1];
+                            if (description_tag == 0x8004) {
+
+                                _access_control_descriptor acd = parse_access_control_descriptor(hBuf, offset + offset2 + 2 + 5 + 4);
+                                EMMPacketId = acd.location_info.packet_id;
+                                //dump_hex(hBuf, payloadSize);
+
+                                // Set EMM PacketId
+                            }
+
                         }
                         else if ((MmtpHeader.packetId == 0x8004)) {
                             _m2_section_message _m2_section_message = parse_m2_section(hBuf, offset + offset2 + 2);
@@ -307,8 +327,9 @@ void parse(struct _args args)
     for (int i = 0; i < 0xFFFF; i++) {
         if (v6mMTPacketsInfo[i].total != 0) {
             std::cout << "\tPacketId: 0x" << std::setw(4) << std::setfill('0') << std::uppercase << std::hex << i << "\tTotal = " << std::nouppercase << std::dec << v6mMTPacketsInfo[i].total << " packets" <<
-                "\tDrop = " << v6mMTPacketsInfo[i].dropTotal <<
-                "\tScramble = " << v6mMTPacketsInfo[i].scramblingTotal << std::endl;
+                //"\tDrop = " << v6mMTPacketsInfo[i].dropTotal <<
+                //"\tScramble = " << v6mMTPacketsInfo[i].scramblingTotal << 
+                std::endl;
 
         }
     }
@@ -317,6 +338,9 @@ void parse(struct _args args)
 
     mMTPacketsInfo = set_hr_asset_type_name(packet_id_info, mMTPacketsInfo);
     mMTPacketsInfo[PAMessagePacketId].hr_packet_id_asset_type_name = "PA Message";
+    if (EMMPacketId) {
+        mMTPacketsInfo[EMMPacketId].hr_packet_id_asset_type_name = "EMM";
+    }
     for (int i = 0; i < 0xFFFF; i++) {
         if (mMTPacketsInfo[i].total != 0) {
             std::cout << "\tPacketId: 0x" << std::setw(4) << std::setfill('0') << std::uppercase << std::hex <<  i << "\tTotal = " << std::nouppercase << std::dec << mMTPacketsInfo[i].total << " packets" <<
@@ -464,8 +488,9 @@ struct _pa_message parsePAMessage(char* packet, int offset) {
     //std::cout << std::setw(4) << std::setfill('0') << std::uppercase << std::hex << "PAMessage of message_id  0x" << PAMessage.message_id << std::endl;
     //std::cout << "PAMessage of version  0x" << PAMessage.version << std::endl;
     //std::cout << "PAMessage of length  0x" << PAMessage.length << std::endl;
-    //std::cout << "PAMessage of number_of_tables  0x" << PAMessage.number_of_tables << std::nouppercase << std::dec << std::endl;
-
+    if (PAMessage.number_of_tables != 0) {
+        //std::cout << "PAMessage of number_of_tables  0x" << PAMessage.number_of_tables << std::nouppercase << std::dec << std::endl;
+    };
     int offset2 = 8;
     for (int i = 0; i < PAMessage.number_of_tables; i++) {
         PAMessage.pa_table[i].table_id = (((unsigned char*)packet)[offset + offset2]); // PA MessageだったらMPT/PLT/LCTしかあり得ないはず(0x11~1Fと80/81) //STD-B60 Table4-8

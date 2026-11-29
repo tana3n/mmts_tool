@@ -3,7 +3,11 @@
 int check_single_pa_message_type(char* packet, int offset);
 int parse_plt(char* packet, int offset);
 struct _packet_id_info* parse_mpt(_packet_id_info* packet_id_info, char* packet, int offset);
+struct _ca_message parse_CAMessage(char* packet, int offset);
+struct _mh_ca_table parse_MH_CA_table(char* packet, int offset);
 struct _m2_section_message parse_m2_section(char* packet, int offset);
+struct _access_control_descriptor parse_access_control_descriptor(char* packet, int offset);
+struct _mmt_general_location_info parse_mmt_general_location_info(char* packet, int offset);
 struct _mh_sdt parse_mh_sdt(char* packet, int offset);
 struct _MmtPacketIdInformation* set_hr_asset_type_name(_packet_id_info* packet_id_info, _MmtPacketIdInformation* mMTPacketsInfo);
 
@@ -44,6 +48,27 @@ struct _mmt_package_table {
     // struct assets;
 };
 
+struct _mmt_general_location_info{
+	std::uint8_t location_type;
+	std::uint16_t packet_id; //current support 0x00 only!
+};
+struct _ca_message {
+	std::uint16_t message_id;
+	std::uint8_t version;
+	std::uint16_t length;
+};
+struct _mh_ca_table {
+	std::uint8_t table_id;
+	std::uint8_t version;
+	std::uint16_t length;
+};
+
+struct _access_control_descriptor {
+	std::uint16_t descriptor_tag;
+	std::uint8_t deescriptor_length;
+	std::uint16_t CA_system_ID;
+	_mmt_general_location_info location_info;
+};
 
 struct _table_Plt{};
 
@@ -100,4 +125,6 @@ struct _mh_sdt_infomation {
 struct _packet_id_info {
 	std::string hr_packet_id_asset_type_name;
 	int asset_type;
+	// Descriptor‚Ìî•ñ‚ğ‚ ‚é’ö“xŠi”[‚µ‚Æ‚©‚È‚¢‚Æ‚Â‚ç‚¢‚©‚à
+
 };

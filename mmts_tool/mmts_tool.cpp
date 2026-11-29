@@ -55,7 +55,9 @@ void parse(struct _args args)
     std::uintmax_t* contextIdSequenceNumber = new std::uintmax_t[0xFFFF]{ 0 };
 
     std::intmax_t unknownTLVPacketType = 0;
+    
     std::intmax_t nullTLVPacket = 0;
+    std::uintmax_t nullTLVPacketTotalSize = 0;
 
     // 多分Structかなんかで構造体でファイル情報渡してからParseした方が良さそうな気がする
     char* hBuf = new char[5000];
@@ -287,7 +289,8 @@ void parse(struct _args args)
 
             }
 
-        } else if (packetType == 0xFF) { // NULLパケットのサイズを計算してみてもいいかも
+        } else if (packetType == 0xFF) {
+            nullTLVPacketTotalSize = nullTLVPacketTotalSize + payloadSize;
         } else {
             std::cout << "unknown TLV PacketType: 0x" << packetType << " try resync" << std::endl;
             current++;
@@ -312,16 +315,17 @@ void parse(struct _args args)
     }
     std::cout << "progress:" << current  << " / " << size  << " Bytes." << std::endl;
     std::cout << "\nTLV Packet Total:" << tlvPacketTotalCount << std::endl;
-    std::cout << "TLV Null Packet Total:" << tlvPacketCount[0xFF] << std::endl;
-    std::cout << "TLV Unknown Packet Total:" << unknownTLVPacketType << "\n"  << std::endl;
-    std::cout << "TLV Resync Total:" << tlvPacketResyncCount << "\n" << std::endl;
 
-
-    for (int i = 0; i < 0xFF; i++) {
+    for (int i = 0; i <= 0xFF; i++) {
         if (tlvPacketCount[i] != 0) {
-            std::cout << "TLV Packet Type 0x" << std::setw(2) << std::setfill('0') << std::uppercase << std::hex << i << std::nouppercase << std::dec << ": " << tlvPacketCount[i] << " packets" << std::endl;
+            std::cout << "\tPacketType 0x" << std::setw(2) << std::setfill('0') << std::uppercase << std::hex << i << std::nouppercase << std::dec << ": " << tlvPacketCount[i] << " packets" << std::endl;
         }
     }
+    std::cout << "\nTLV Null Packet Size:" << nullTLVPacketTotalSize / 1000 << " KByte." << std::endl;
+    std::cout << "TLV Unknown Packet Total:" << unknownTLVPacketType  << std::endl;
+    std::cout << "TLV Resync Count:" << tlvPacketResyncCount  << std::endl;
+
+
     std::cout << "\nIPv6 Header MMT Packets" << std::endl;
 
     for (int i = 0; i < 0xFFFF; i++) {

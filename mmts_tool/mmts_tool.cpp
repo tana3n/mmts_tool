@@ -13,12 +13,12 @@ using namespace std::filesystem;
 
 int main(int argc, char* argv[])
 {
-    //std::cout << "mmts_tools Version " << Version << "\n\n";
+    std::cout << "mmts_tools Version " << "v1.0.0" << "\n\n";
 
 
     if (!argv[1]) {
         std::cout << "[Error]No Input\n\n";
-        //usage();
+        usage();
 
         return 0;
     }
@@ -525,9 +525,10 @@ struct _udpHeader getUDPHeader(struct _udpHeader UDPHeader, char* packet, int of
 
 
 void usage() {
-    std::cout << "Usage: mmts_tools [options] <input> \n";
-    std::cout << "Options:\n";
-    std::cout << "\n\n";
+    std::cout << "Usage: mmts_tools <input> \n";
+    //std::cout << "Usage: mmts_tools [options] <input> \n";
+    //std::cout << "Options:\n";
+    std::cout << "\n";
     return;
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 void parse(struct _args input);
+void usage();
 struct _iPv6Header parse_ipv6Packet(struct _iPv6Header Header,  char* packet, int offset);
 struct _compressedIpPacket parse_compressedIpPacket(struct _compressedIpPacket IpPacket, char* packet, int offset);
 struct _udpHeader getUDPHeader(struct _udpHeader UDPHeader, char* packet, int offset);
